@@ -40,7 +40,7 @@ QString createRandomPassword()
     const auto words = OCC::WordList::getRandomWords(10);
 
     const auto addFirstLetter = [](const QString &current, const QString &next) {
-        return current + next.at(0);
+        return QString(current + next.at(0));
     };
 
     return std::accumulate(std::cbegin(words), std::cend(words), QString(), addFirstLetter);
