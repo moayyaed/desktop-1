@@ -32,6 +32,11 @@
 #include <QToolButton>
 #include <QPropertyAnimation>
 
+namespace {
+    // NOTE to reviewers - I know, you will request to use QStringLiteral, but, I tried already, and, the resulting string has incorrect encoding
+    const QString passwordIsSetPlaceholder = QString("●●●●●●●●");
+}
+
 namespace OCC {
 
 Q_LOGGING_CATEGORY(lcShareLink, "nextcloud.gui.sharelink", QtInfoMsg)
@@ -134,7 +139,7 @@ QSharedPointer<LinkShare> ShareLinkWidget::getLinkShare()
     return _linkShare;
 }
 
-void ShareLinkWidget::setupUiOptions()
+void ShareLinkWidget::setupUiOptions(bool justCreated)
 {
     connect(_linkShare.data(), &LinkShare::expireDateSet, this, &ShareLinkWidget::slotExpireDateSet);
     connect(_linkShare.data(), &LinkShare::noteSet, this, &ShareLinkWidget::slotNoteSet);
@@ -202,8 +207,8 @@ void ShareLinkWidget::setupUiOptions()
 
     if (_linkShare.data()->isPasswordSet()) {
         _passwordProtectLinkAction->setChecked(true);
-        _ui->lineEdit_password->setPlaceholderText("********");
-        showPasswordOptions(true);
+        _ui->lineEdit_password->setPlaceholderText(passwordIsSetPlaceholder);
+        showPasswordOptions(true, justCreated);
     }
 
     // If password is enforced then don't allow users to disable it
@@ -305,13 +310,13 @@ void ShareLinkWidget::slotSetExpireDate()
 
 void ShareLinkWidget::slotCreatePassword()
 {
-    if (!_linkShare) {
+    if (!_linkShare || _ui->lineEdit_password->text().isEmpty()) {
         return;
     }
 
     slotToggleAnimation(true);
     _ui->errorLabel->hide();
-    _linkShare->setPassword(_ui->lineEdit_password->text());
+    emit createPassword(_ui->lineEdit_password->text());
 }
 
 void ShareLinkWidget::slotCreateShareLink(bool clicked)
@@ -324,14 +329,17 @@ void ShareLinkWidget::slotCreateShareLink(bool clicked)
 void ShareLinkWidget::slotPasswordSet()
 {
     _ui->lineEdit_password->setText(QString());
-    if (_linkShare->isPasswordSet()) {
-        _ui->lineEdit_password->setPlaceholderText("********");
+    if (_linkShare->isPasswordSet()) {;
         _ui->lineEdit_password->setEnabled(true);
+        _ui->lineEdit_password->setPlaceholderText(passwordIsSetPlaceholder);
     } else {
+        _ui->lineEdit_password->setText(QString());
         _ui->lineEdit_password->setPlaceholderText(QString());
     }
 
     slotToggleAnimation(false);
+
+    emit createPasswordProcessed();
 }
 
 void ShareLinkWidget::startAnimation(const int start, const int end)
@@ -414,11 +422,15 @@ void ShareLinkWidget::slotCreateShareRequiresPassword(const QString &message)
     togglePasswordOptions(true);
 }
 
-void ShareLinkWidget::showPasswordOptions(bool show)
+void ShareLinkWidget::showPasswordOptions(bool show, bool autoFocus)
 {
     _ui->passwordLabel->setVisible(show);
     _ui->lineEdit_password->setVisible(show);
     _ui->confirmPassword->setVisible(show);
+
+    if (show && autoFocus) {
+        _ui->lineEdit_password->setFocus();
+    }
 }
 
 void ShareLinkWidget::togglePasswordOptions(bool enable)
@@ -545,6 +557,7 @@ void ShareLinkWidget::slotPasswordSetError(int code, const QString &message)
 {
     slotServerError(code, message);
     _ui->lineEdit_password->setFocus();
+    emit createPasswordProcessed();
 }
 
 void ShareLinkWidget::displayError(const QString &errMsg)

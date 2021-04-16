@@ -54,7 +54,7 @@ public:
     ~ShareLinkWidget();
 
     void toggleButton(bool show);
-    void setupUiOptions();
+    void setupUiOptions(bool justCreated);
 
     void setLinkShare(QSharedPointer<LinkShare> linkShare);
     QSharedPointer<LinkShare> getLinkShare();
@@ -90,11 +90,13 @@ signals:
     void deleteLinkShare();
     void resizeRequested();
     void visualDeletionDone();
+    void createPassword(const QString &password);
+    void createPasswordProcessed();
 
 private:
     void displayError(const QString &errMsg);
 
-    void showPasswordOptions(bool show);
+    void showPasswordOptions(bool show, bool autoFocus = false);
     void togglePasswordOptions(bool enable);
 
 	void showNoteOptions(bool show);

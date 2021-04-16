@@ -64,6 +64,8 @@ private slots:
     void slotAddLinkShareWidget(const QSharedPointer<LinkShare> &linkShare);
     void slotDeleteShare();
     void slotCreateLinkShare();
+    void slotCreatePasswordForLinkShare(const QString &password);
+    void slotCreatePasswordForLinkShareProcessed();
     void slotLinkShareRequiresPassword();
     void slotAdjustScrollWidgetSize();
 
@@ -76,7 +78,7 @@ protected:
 
 private:
     void showSharingUi();
-    void addLinkShareWidget(const QSharedPointer<LinkShare> &linkShare);
+    void addLinkShareWidget(const QSharedPointer<LinkShare> &linkShare, bool justCreated = false);
     void initLinkShareWidget();
 
     Ui::ShareDialog *_ui;

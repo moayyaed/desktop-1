@@ -152,7 +152,7 @@ ShareDialog::ShareDialog(QPointer<AccountState> accountState,
     }
 }
 
-void ShareDialog::addLinkShareWidget(const QSharedPointer<LinkShare> &linkShare){
+void ShareDialog::addLinkShareWidget(const QSharedPointer<LinkShare> &linkShare, bool justCreated){
     _linkWidgetList.append(new ShareLinkWidget(_accountState->account(), _sharePath, _localPath, _maxSharingPermissions, this));
     int index = _linkWidgetList.size()-1;
     _linkWidgetList.at(index)->setLinkShare(linkShare);
@@ -161,7 +161,6 @@ void ShareDialog::addLinkShareWidget(const QSharedPointer<LinkShare> &linkShare)
     connect(linkShare.data(), &Share::shareDeleted, _linkWidgetList.at(index), &ShareLinkWidget::slotDeleteShareFetched);
 
     if(_manager) {
-        connect(_manager, &ShareManager::linkShareRequiresPassword, _linkWidgetList.at(index), &ShareLinkWidget::slotCreateShareRequiresPassword);
         connect(_manager, &ShareManager::serverError, _linkWidgetList.at(index), &ShareLinkWidget::slotServerError);
     }
 
@@ -169,13 +168,15 @@ void ShareDialog::addLinkShareWidget(const QSharedPointer<LinkShare> &linkShare)
     connect(this, &ShareDialog::toggleAnimation, _linkWidgetList.at(index), &ShareLinkWidget::slotToggleAnimation);
     connect(_linkWidgetList.at(index), &ShareLinkWidget::createLinkShare, this, &ShareDialog::slotCreateLinkShare);
     connect(_linkWidgetList.at(index), &ShareLinkWidget::deleteLinkShare, this, &ShareDialog::slotDeleteShare);
+    connect(_linkWidgetList.at(index), &ShareLinkWidget::createPassword, this, &ShareDialog::slotCreatePasswordForLinkShare, Qt::UniqueConnection);
+
     //connect(_linkWidgetList.at(index), &ShareLinkWidget::resizeRequested, this, &ShareDialog::slotAdjustScrollWidgetSize);
 
     // Connect styleChanged events to our widget, so it can adapt (Dark-/Light-Mode switching)
     connect(this, &ShareDialog::styleChanged, _linkWidgetList.at(index), &ShareLinkWidget::slotStyleChanged);
 
     _ui->verticalLayout->insertWidget(_linkWidgetList.size()+1, _linkWidgetList.at(index));
-    _linkWidgetList.at(index)->setupUiOptions();
+    _linkWidgetList.at(index)->setupUiOptions(justCreated);
 }
 
 void ShareDialog::initLinkShareWidget(){
@@ -183,13 +184,11 @@ void ShareDialog::initLinkShareWidget(){
         _emptyShareLinkWidget = new ShareLinkWidget(_accountState->account(), _sharePath, _localPath, _maxSharingPermissions, this);
         _linkWidgetList.append(_emptyShareLinkWidget);
 
-        if (_manager) {
-            connect(_manager, &ShareManager::linkShareRequiresPassword, _emptyShareLinkWidget, &ShareLinkWidget::slotCreateShareRequiresPassword);
-        }
-
         connect(_emptyShareLinkWidget, &ShareLinkWidget::resizeRequested, this, &ShareDialog::slotAdjustScrollWidgetSize);
 //        connect(this, &ShareDialog::toggleAnimation, _emptyShareLinkWidget, &ShareLinkWidget::slotToggleAnimation);
         connect(_emptyShareLinkWidget, &ShareLinkWidget::createLinkShare, this, &ShareDialog::slotCreateLinkShare);
+
+        connect(_emptyShareLinkWidget, &ShareLinkWidget::createPassword, this, &ShareDialog::slotCreatePasswordForLinkShare, Qt::UniqueConnection);
 
         _ui->verticalLayout->insertWidget(_linkWidgetList.size()+1, _emptyShareLinkWidget);
         _emptyShareLinkWidget->show();
@@ -204,7 +203,7 @@ void ShareDialog::initLinkShareWidget(){
 
 void ShareDialog::slotAddLinkShareWidget(const QSharedPointer<LinkShare> &linkShare){
     emit toggleAnimation(true);
-    addLinkShareWidget(linkShare);
+    addLinkShareWidget(linkShare, linkShare->isPasswordSet());
     initLinkShareWidget();
     emit toggleAnimation(false);
 }
@@ -327,13 +326,30 @@ void ShareDialog::slotCreateLinkShare()
     }
 }
 
+void ShareDialog::slotCreatePasswordForLinkShare(const QString &password)
+{
+    if (const auto shareLinkWidget = qobject_cast<ShareLinkWidget*>(sender())) {
+        connect(_manager, &ShareManager::linkShareRequiresPassword, shareLinkWidget, &ShareLinkWidget::slotCreateShareRequiresPassword);
+        connect(shareLinkWidget, &ShareLinkWidget::createPasswordProcessed, this, &ShareDialog::slotCreatePasswordForLinkShareProcessed);
+        shareLinkWidget->getLinkShare()->setPassword(password);
+    }
+}
+
+void ShareDialog::slotCreatePasswordForLinkShareProcessed()
+{
+    if (const auto shareLinkWidget = qobject_cast<ShareLinkWidget*>(sender())) {
+        disconnect(_manager, &ShareManager::linkShareRequiresPassword, shareLinkWidget, &ShareLinkWidget::slotCreateShareRequiresPassword);
+        disconnect(shareLinkWidget, &ShareLinkWidget::createPasswordProcessed, this, &ShareDialog::slotCreatePasswordForLinkShareProcessed);
+    }
+}
+
 void ShareDialog::slotLinkShareRequiresPassword()
 {
     bool ok = false;
     QString password = QInputDialog::getText(this,
                                              tr("Password for share required"),
                                              tr("Please enter a password for your link share:"),
-                                             QLineEdit::Normal,
+                                             QLineEdit::Password,
                                              QString(),
                                              &ok);
 
