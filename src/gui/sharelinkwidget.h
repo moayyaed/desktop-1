@@ -54,7 +54,7 @@ public:
     ~ShareLinkWidget();
 
     void toggleButton(bool show);
-    void setupUiOptions(bool justCreated);
+    void setupUiOptions(bool justCreated = false);
 
     void setLinkShare(QSharedPointer<LinkShare> linkShare);
     QSharedPointer<LinkShare> getLinkShare();

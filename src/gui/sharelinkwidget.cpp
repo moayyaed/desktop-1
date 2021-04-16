@@ -213,8 +213,10 @@ void ShareLinkWidget::setupUiOptions(bool justCreated)
 
     // If password is enforced then don't allow users to disable it
     if (_account->capabilities().sharePublicLinkEnforcePassword()) {
-        _passwordProtectLinkAction->setChecked(true);
-        _passwordProtectLinkAction->setEnabled(false);
+        if (_linkShare.data()->isPasswordSet()) {
+            _passwordProtectLinkAction->setChecked(true);
+            _passwordProtectLinkAction->setEnabled(false);
+        }
         _passwordRequired = true;
     }
 
@@ -338,6 +340,8 @@ void ShareLinkWidget::slotPasswordSet()
     }
 
     slotToggleAnimation(false);
+
+    setupUiOptions();
 
     emit createPasswordProcessed();
 }
